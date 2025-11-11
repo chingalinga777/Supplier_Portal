@@ -875,15 +875,35 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const supplier = req.supplier;
       const quoteRequests = await storage.getSupplierQuoteRequests(supplier.id);
-      
+
       // Transform and categorize requests
       const now = new Date();
-      const transformed = quoteRequests.map(qr => ({
-        ...qr.request,
-        requestSupplier: qr.requestSupplier,
-        quote: qr.quote,
-        isExpired: new Date(qr.request.submitByDate) <= now,
-        hasQuote: !!qr.quote,
+      const transformed = await Promise.all(quoteRequests.map(async qr => {
+        let documentsRequested = 0;
+        let documentsUploaded = 0;
+
+        // If quote exists, get document stats
+        if (qr.quote) {
+          // Get document requests for this quote
+          const docRequests = await storage.getDocumentRequestsByQuote(qr.quote.id);
+          documentsRequested = docRequests.reduce((total, req) => total + req.requestedDocuments.length, 0);
+
+          // Get uploaded documents
+          const uploadedDocs = await storage.getSupplierDocuments(qr.quote.id);
+          documentsUploaded = uploadedDocs.length;
+        }
+
+        return {
+          ...qr.request,
+          requestSupplier: qr.requestSupplier,
+          quote: qr.quote ? {
+            ...qr.quote,
+            documentsRequested,
+            documentsUploaded,
+          } : null,
+          isExpired: new Date(qr.request.submitByDate) <= now,
+          hasQuote: !!qr.quote,
+        };
       }));
 
       res.json(transformed);

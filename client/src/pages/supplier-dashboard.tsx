@@ -4,7 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/hooks/useAuth";
-import { Mail, Clock, CheckCircle2, AlertCircle, Package, Calendar } from "lucide-react";
+import { Mail, Clock, CheckCircle2, AlertCircle, Package, Calendar, FileText, Upload } from "lucide-react";
 import { Link } from "wouter";
 import { format } from "date-fns";
 
@@ -32,6 +32,8 @@ interface QuoteRequest {
     pricePerUnit: string;
     preliminaryApprovalStatus: string;
     submittedAt: string;
+    documentsRequested?: number;
+    documentsUploaded?: number;
   };
 }
 
@@ -105,25 +107,59 @@ export default function SupplierDashboard() {
           </div>
         </div>
         {request.hasQuote && request.quote && (
-          <div className="pt-2 border-t">
+          <div className="pt-2 border-t space-y-2">
             <div className="flex items-center justify-between text-sm">
               <span className="text-muted-foreground">Your Quote:</span>
               <span className="font-semibold text-foreground">
                 ${parseFloat(request.quote.pricePerUnit).toFixed(2)} / unit
               </span>
             </div>
-            <div className="text-xs text-muted-foreground mt-1">
+            <div className="text-xs text-muted-foreground">
               Submitted: {format(new Date(request.quote.submittedAt), 'MMM dd, yyyy')}
             </div>
+
+            {/* Document Upload Progress for Approved Quotes */}
+            {request.quote.preliminaryApprovalStatus === 'approved' && (
+              request.quote.documentsRequested ? (
+                <div className="pt-2 border-t">
+                  <div className="flex items-center justify-between text-sm">
+                    <div className="flex items-center gap-2">
+                      <FileText className="h-4 w-4 text-amber-600" />
+                      <span className="text-foreground font-medium">Documents Required</span>
+                    </div>
+                    <Badge variant={request.quote.documentsUploaded === request.quote.documentsRequested ? "default" : "destructive"}>
+                      {request.quote.documentsUploaded || 0} / {request.quote.documentsRequested}
+                    </Badge>
+                  </div>
+                  {(request.quote.documentsUploaded || 0) < request.quote.documentsRequested && (
+                    <div className="flex items-center gap-2 mt-2 p-2 bg-amber-50 dark:bg-amber-950/20 rounded-md">
+                      <Upload className="h-4 w-4 text-amber-600 flex-shrink-0" />
+                      <p className="text-xs text-amber-800 dark:text-amber-200">
+                        {request.quote.documentsRequested - (request.quote.documentsUploaded || 0)} document{(request.quote.documentsRequested - (request.quote.documentsUploaded || 0)) !== 1 ? 's' : ''} pending upload
+                      </p>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="pt-2 border-t">
+                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                    <CheckCircle2 className="h-4 w-4 text-green-600" />
+                    <span>No documents requested</span>
+                  </div>
+                </div>
+              )
+            )}
           </div>
         )}
         <Link href={`/supplier/quote-requests/${request.id}`}>
-          <Button 
-            className="w-full" 
+          <Button
+            className="w-full"
             variant={request.hasQuote ? "outline" : "default"}
             data-testid={`button-view-request-${request.id}`}
           >
-            {request.hasQuote ? 'View Quote' : 'Submit Quote'}
+            {request.hasQuote && request.quote?.preliminaryApprovalStatus === 'approved' && request.quote?.documentsRequested && (request.quote?.documentsUploaded || 0) < request.quote?.documentsRequested
+              ? 'Upload Documents'
+              : request.hasQuote ? 'View Quote' : 'Submit Quote'}
           </Button>
         </Link>
       </CardContent>
